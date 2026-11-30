@@ -16,6 +16,10 @@ library(irlba)
 library(randomForest)
 library(e1071)
 library(kableExtra)
+
+# Run every chunk from the repository root so paths like data/spam.csv resolve
+repo_root <- if (file.exists("data/spam.csv")) getwd() else normalizePath("..")
+knitr::opts_knit$set(root.dir = repo_root)
 ```
 
 
@@ -350,6 +354,35 @@ The linear support vector machine achieved an accuracy of `r round(linear_accura
 By contrast, the kernel-based (RBF) support vector machine performed noticeably better. It achieved an accuracy of `r round(rbf_accuracy, 3)`, with precision `r round(rbf_precision, 3)` and recall `r round(rbf_recall, 3)`. In particular, the recall improved substantially compared to the linear model, suggesting that the nonlinear kernel is better able to capture patterns that distinguish spam from ham messages.
 
 This difference demonstrates the importance of modeling nonlinear structure in high-dimensional text data. While linear methods are computationally efficient and perform well in many cases, they may fail to capture more complex relationships between words and message labels. The RBF kernel implicitly maps the data into a higher-dimensional feature space, allowing for more flexible decision boundaries and improved classification performance.
+
+
+```{r accuracy-plot, fig.width=7, fig.height=4}
+acc <- tibble(
+  model = c("Logistic (TF-IDF)", "Ridge", "Lasso",
+            "Logistic on 50 SVD components", "Logistic on 50 random columns",
+            "Linear SVM (SVD features)", "RBF SVM (SVD features)"),
+  family = c(rep("Regularization", 3), rep("Dimension reduction", 2),
+             rep("Kernel (SVM)", 2)),
+  accuracy = as.numeric(c(log_accuracy, ridge_accuracy, lasso_accuracy,
+                          svd_accuracy, proj_accuracy,
+                          linear_accuracy, rbf_accuracy))
+) %>% mutate(model = factor(model, levels = rev(model)))
+
+baseline <- mean(y_test == "ham")
+
+acc_plot <- ggplot(acc, aes(x = accuracy, y = model, fill = family)) +
+  geom_col(width = 0.65) +
+  geom_vline(xintercept = baseline, linetype = "dashed") +
+  geom_text(aes(label = sprintf("%.3f", accuracy)), hjust = -0.15, size = 3.2) +
+  coord_cartesian(xlim = c(0.85, 1)) +
+  labs(x = "Test-set accuracy", y = NULL, fill = NULL,
+       subtitle = sprintf("Dashed line: always predicting ham (%.3f)", baseline)) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "top")
+
+acc_plot
+ggsave("reports/sparse_accuracy.png", acc_plot, width = 7, height = 4, dpi = 300)
+```
 
 
 # Discussion

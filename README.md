@@ -32,11 +32,12 @@ The central question: **how much predictive information can a model retain as th
 
 ```mermaid
 flowchart LR
-    A[SMS messages] --> B[Text cleaning and TF-IDF]
+    A[SMS messages] --> B[Text cleaning]
     B --> C[Stratified 80/20 split]
-    C --> D[Logistic / Ridge / Lasso]
-    C --> E[50-component SVD]
-    C --> F[50 random term columns]
+    C --> T[TF-IDF fit on training messages]
+    T --> D[Logistic / Ridge / Lasso]
+    T --> E[50-component SVD]
+    T --> F[50 random term columns]
     E --> G[Logistic / Linear SVM / RBF SVM]
     F --> H[Logistic regression]
     D --> I[Held-out evaluation]
@@ -49,12 +50,12 @@ flowchart LR
 | Approach | Implementation | Representation |
 |:---|:---|:---|
 | Logistic regression | `glm`, binomial response | Top 100 training-set terms by summed TF–IDF weight |
-| Ridge / lasso | `glmnet`, five-fold cross-validation, `lambda.min` | Full TF–IDF feature matrix |
+| Ridge / lasso | `glmnet`, five-fold cross-validation, `lambda.min` | All 7,194 training-vocabulary TF–IDF features |
 | Truncated SVD + logistic regression | `irlba`, 50 components | Projection onto training-set singular vectors |
 | Random feature subset + logistic regression | 50 randomly selected term columns | A subset of the original features |
 | Linear / RBF support vector machines | `e1071::svm` | The 50 SVD components |
 
-Preprocessing converts text to lowercase, removes punctuation, numbers, and English stop words, and strips whitespace. The notebook constructs a TF–IDF document-term matrix and converts it to a dense R matrix for modeling.
+Preprocessing converts text to lowercase, removes punctuation, numbers, and English stop words, and strips whitespace. The notebook learns the vocabulary and the IDF weights from the 4,458 training messages alone, applies the same vocabulary and weights to the test messages, and converts the result to a dense R matrix for modeling.
 
 ## Results
 
@@ -63,15 +64,15 @@ The existing [report](reports/SparseSignals.pdf) records the following held-out 
 | Model | Accuracy |
 |:---|---:|
 | Logistic regression, 100 terms | 0.927 |
-| Ridge | 0.923 |
-| **Lasso** | **0.960** |
-| SVD + logistic regression | 0.916 |
-| Linear SVM on SVD features | 0.913 |
+| Ridge | 0.934 |
+| **Lasso** | **0.961** |
+| SVD + logistic regression | 0.915 |
+| Linear SVM on SVD features | 0.917 |
 | RBF SVM on SVD features | 0.948 |
 
 Lasso has the highest accuracy among these configurations. The RBF SVM improves on the linear SVM in the reduced feature space. These are results from the recorded experiment, rather than estimates from repeated independent evaluations.
 
-**Interpretation matters:** about 87% of messages are ham, so accuracy alone does not describe spam detection. The notebook also computes precision, recall, and F1, but its linear/logistic models use the default positive class (`ham`), while the SVMs explicitly use `spam`. Those class-specific metrics should be aligned before comparing them across model families.
+**Interpretation matters:** about 87% of messages are ham, so accuracy alone does not describe spam detection. The notebook also computes precision, recall, and F1 with `spam` as the positive class for every model. Lasso has the highest spam recall (0.772, with precision 0.927). Ridge is the most precise (0.987) but catches only about half of the spam messages (recall 0.51).
 
 ## Reproduce the study
 
@@ -122,7 +123,6 @@ SparseSignals/
 
 ## Scope and interpretation
 
-- TF–IDF is constructed on the full corpus before the split. The test set therefore informs the feature representation; fitting the vocabulary and IDF on training data alone would provide a stricter evaluation.
 - The notebook calls its random-column baseline “random projection.” It selects existing columns rather than multiplying by a random projection matrix.
 - Although the document-term matrix is sparse, the modeling code materializes a dense matrix. This study does not establish an end-to-end sparse-memory implementation or a measured scalability benchmark.
 - The comparison uses one train/test partition. No deployment interface or production spam-filtering service is included.

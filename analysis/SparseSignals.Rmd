@@ -169,7 +169,7 @@ log_prob <- predict(
 log_pred <- ifelse(log_prob > 0.5, "spam", "ham")
 log_pred <- factor(log_pred, levels = levels(y_test))
 
-log_cm <- confusionMatrix(log_pred, y_test)
+log_cm <- confusionMatrix(log_pred, y_test, positive = "spam")
 
 # Ridge regression
 ridge_cv <- cv.glmnet(
@@ -188,7 +188,7 @@ ridge_pred <- predict(
 )
 
 ridge_pred <- factor(ridge_pred[,1], levels = levels(y_test))
-ridge_cm <- confusionMatrix(ridge_pred, y_test)
+ridge_cm <- confusionMatrix(ridge_pred, y_test, positive = "spam")
 
 # Lasso regression
 lasso_cv <- cv.glmnet(
@@ -207,7 +207,7 @@ lasso_pred <- predict(
 )
 
 lasso_pred <- factor(lasso_pred[,1], levels = levels(y_test))
-lasso_cm <- confusionMatrix(lasso_pred, y_test)
+lasso_cm <- confusionMatrix(lasso_pred, y_test, positive = "spam")
 
 log_cm
 ridge_cm
@@ -234,7 +234,7 @@ lasso_f1        <- 2 * lasso_precision * lasso_recall / (lasso_precision + lasso
 
 The reduced logistic regression model achieved an accuracy of `r round(log_accuracy, 3)`, while ridge regression achieved `r round(ridge_accuracy, 3)` and lasso regression achieved `r round(lasso_accuracy, 3)`. Among the three methods, lasso regression produced the highest overall accuracy.
 
-More importantly, lasso also performed best at identifying the minority *spam* class. Its recall was `r round(lasso_recall, 3)`, compared with `r round(log_recall, 3)` for the reduced logistic regression model and `r round(ridge_recall, 3)` for ridge regression. Likewise, lasso obtained the highest precision, `r round(lasso_precision, 3)`, indicating that a larger proportion of the messages it classified as *spam* were truly *spam*.
+More importantly, lasso also performed best at identifying the minority *spam* class. Its recall was `r round(lasso_recall, 3)`, compared with `r round(log_recall, 3)` for the reduced logistic regression model and `r round(ridge_recall, 3)` for ridge regression. Its precision was `r round(lasso_precision, 3)`. Ridge regression was more precise, at `r round(ridge_precision, 3)`, but it flagged far fewer messages as *spam* and missed more of them.
 
 The performance of lasso is not surprising because lasso performs variable selection in addition to regularization. In a high-dimensional setting with `r ncol(x_train)` predictors, many terms are likely irrelevant or weakly related to the response. By shrinking unimportant coefficients to zero, lasso is able to focus on the most informative words and avoid overfitting. Ridge regression, in contrast, keeps all predictors in the model, which may reduce its ability to distinguish *spam* from *ham* messages.
 
@@ -263,7 +263,7 @@ svd_prob <- predict(
 svd_pred <- ifelse(svd_prob > 0.5, "spam", "ham")
 svd_pred <- factor(svd_pred, levels = levels(y_test))
 
-svd_cm <- confusionMatrix(svd_pred, y_test)
+svd_cm <- confusionMatrix(svd_pred, y_test, positive = "spam")
 
 # Random projection using a random subset of 50 columns
 set.seed(123)
@@ -287,7 +287,7 @@ proj_prob <- predict(
 proj_pred <- ifelse(proj_prob > 0.5, "spam", "ham")
 proj_pred <- factor(proj_pred, levels = levels(y_test))
 
-proj_cm <- confusionMatrix(proj_pred, y_test)
+proj_cm <- confusionMatrix(proj_pred, y_test, positive = "spam")
 
 
 svd_accuracy  <- svd_cm$overall["Accuracy"]
@@ -311,7 +311,7 @@ proj_recall
 proj_f1
 ```
 
-The logistic regression model based on truncated SVD achieved an accuracy of `r round(svd_accuracy, 3)`, which is lower than the lasso model but still reasonably strong. Its precision and recall were `r round(svd_precision, 3)` and `r round(svd_recall, 3)`, respectively. This suggests that reducing the original `r ncol(x_train)` predictors to only `r ncol(x_train_svd)` latent components preserved much of the predictive information in the dataset.
+The logistic regression model based on truncated SVD achieved an accuracy of `r round(svd_accuracy, 3)`, which is lower than the lasso model but still reasonably strong. Its precision and recall were `r round(svd_precision, 3)` and `r round(svd_recall, 3)`, respectively. This suggests that reducing the original `r ncol(x_train)` predictors to only `r ncol(x_train_svd)` latent components preserved much of the predictive information in the dataset, although the model caught only about half of the *spam* messages.
 
 By contrast, the simple random projection approach performed significantly worse. Its accuracy dropped to `r round(proj_accuracy, 3)`, with precision `r round(proj_precision, 3)` and recall `r round(proj_recall, 3)`. Although the projected model still classified most messages correctly, it lost more information than the SVD-based approach.
 
